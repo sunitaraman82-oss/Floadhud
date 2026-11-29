@@ -1,0 +1,48 @@
+name: Build FloatHUD APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Extract FloatHUD.zip
+        run: |
+          mkdir -p project_tmp project
+          unzip FloatHUD.zip -d project_tmp
+          PROJECT_ROOT=$(find project_tmp -name "settings.gradle.kts" | head -1 | xargs dirname)
+          echo "Project root: $PROJECT_ROOT"
+          cp -r "$PROJECT_ROOT"/. project/
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept SDK licenses
+        run: yes | sdkmanager --licenses || true
+
+      - name: Grant Gradle permission
+        run: chmod +x project/gradlew
+
+      - name: Build debug APK
+        working-directory: project
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FloatHUD-debug
+          path: project/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
